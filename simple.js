@@ -665,13 +665,13 @@
       ${isNew && o.status === 'received' ? html`<div class="stp" style="margin-bottom:12px">${il('success', 96)}<h1>Commande envoyée !</h1><p>Nous la validons très vite. Vous suivrez tout ici.</p></div>` : ''}
       ${isNew && rxFail ? html`<div class="err-box">${ic('alert', 26)}<div>Votre ordonnance n'est pas partie. Envoyez-la en photo dans la discussion.</div></div>` : ''}
       <div class="stp ${st.cls}" data-vid="stp">${il(st.il, 100)}<h1>${st.t}</h1><p>${st.s}</p><span class="code num">${o.code}</span>${track}</div>
-      ${NZ.track ? NZ.track.slot : ''}
       ${drv && !FINAL.includes(o.status) ? html`<div class="cbox"><h2>Votre livreur</h2><div class="drv"><span class="av">${U.initials(drv.name)}</span><div><b>${drv.name}</b><span>+227 ${U.fphone(drv.phone)}</span></div></div>
         <div style="margin-top:14px">${btn({ href: U.telLink(drv.phone), label: 'Appeler le livreur', kind: 'primary', full: true, icon: 'phone', size: 'xl' })}</div></div>` : ''}
       <div class="cbox"><h2>${orderTitle(o)}</h2>
         <div class="pay-row" style="margin-top:0">${il('cash', 42)}<span>À payer au livreur : ${V.amountText(o)}</span></div>
         ${o.service === 'agency_pickup' ? html`<div class="note-soft">${il('id-card', 32)}<span>Photo de votre carte envoyée. Elle sera effacée un jour après la livraison.</span></div>` : ''}
         <details style="margin-top:14px"><summary style="font-weight:800;font-size:17px;padding:8px 0">Voir les détails</summary>${V.routeBlock(o)}${o.fees && (o.fees.total > 0 || o.service === 'pharmacy') ? V.feeBox(o) : ''}</details></div>
+      ${NZ.track ? NZ.track.slot : ''}
       <div class="cbox"><a class="btn primary xl full" href="#/chat?order=${o.id}">${il('chat', 34)}Écrire à ${NZ.company().name}</a></div>
       ${o.can_cancel ? html`<div style="margin-top:18px">${btn({ label: 'Annuler la commande', kind: 'danger', full: true, act: 'order-cancel', id: o.id })}</div>` : ''}
     </div>`;

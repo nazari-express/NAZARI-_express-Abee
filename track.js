@@ -124,16 +124,27 @@
 
   function paintClient(p) {
     if (p.dead) return;
-    const o = p.order, pos = p.pos;
-    if (!pos) { p.root.hidden = true; return; }     // pas de position récente : on n'affiche rien
+    const o = p.order, pos = p.pos, me = clientPoint(o);
+    // pas encore interrogé, ou rien à montrer (ni livreur, ni point du client) : pas de carte vide
+    if (!p.polled || (!pos && !me)) { p.root.hidden = true; return; }
     p.root.hidden = false;
+    const pts = paintPoints(p.map, o, 'client');
+    if (!pos) {
+      // livreur affecté mais sa position n'est pas (ou plus) disponible : la carte montre quand même « Chez vous » et les repères
+      p.map.removeMarker('drv');
+      p.map.removeLine('route');
+      frame(p, pts);
+      if (p.lost) p.say('Pas de réseau pour le moment.', 'Nouvel essai en cours…', '', '');
+      else if (p.seen) p.say('Votre livreur ne partage plus sa position.', 'Vous pouvez l\'appeler ci-dessus.', 'Position perdue', 'warn');
+      else p.say('La position de votre livreur n\'est pas encore disponible.', 'Elle s\'affichera ici dès qu\'il sera en route.', 'En attente', '');
+      return;
+    }
+    p.seen = true;
     const age = pos.age + (Date.now() - pos.at) / 1000;
     const live = age <= FRESH_S && !p.lost;
     const here = { lat: pos.lat, lng: pos.lng };
     const el = p.map.setMarker('drv', { lat: here.lat, lng: here.lng, kind: 'drv', html: '<div class="in">' + M.SCOOTER + '</div>' });
     if (el) el.classList.toggle('live', live);
-    const pts = paintPoints(p.map, o, 'client');
-    const me = clientPoint(o);
     if (me) p.map.setLine('route', [here, me]); else p.map.removeLine('route');
     frame(p, [here].concat(pts));
 
@@ -158,11 +169,13 @@
     try { d = await NZ.api('track.get', { order_id: p.id }, { timeout: 12000 }); } catch (e) {
       if (p.dead) return;
       if (e && e.code === 'not_found') return stopClient();
-      p.lost = true; paintClient(p);
+      p.lost = true; p.polled = true; paintClient(p);
       return;
     }
     if (p.dead) return;
+    if (d && d.on === false) return stopClient();     // plus de course en cours (livrée, annulée, livreur retiré) : plus de carte
     p.lost = false;
+    p.polled = true;
     p.pos = d && d.on && d.pos ? Object.assign({}, d.pos, { at: Date.now() }) : null;
     paintClient(p);
   }
