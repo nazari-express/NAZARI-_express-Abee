@@ -213,19 +213,21 @@
       <span class="ob"><span class="ot">${orderTitle(o)}</span><span class="os">${orderSub(o)}</span><span class="ost ${st.cls}">${st.t}</span></span>
       <span class="op">${priceShort(o)}</span></a>`;
   }
-  function services(P) {
-    return html`
-      <button type="button" class="svc g" data-act="start" data-flow="send" data-vid="h1"><span class="ilbox">${il('send', 62)}</span><span class="st"><b>Envoyer un colis</b><small>à l'agence de transport</small><em>dès ${fcfa(P.small)}</em></span>${ic('chev', 24)}</button>
-      <button type="button" class="svc t" data-act="start" data-flow="pickup" data-vid="h2"><span class="ilbox">${il('pickup', 62)}</span><span class="st"><b>Récupérer un colis</b><small>arrivé à l'agence</small><em>dès ${fcfa(P.small)}</em></span>${ic('chev', 24)}</button>
-      <button type="button" class="svc b" data-act="start" data-flow="pharma" data-vid="h3"><span class="ilbox">${il('pharmacy', 62)}</span><span class="st"><b>Pharmacie</b><small>vos médicaments chez vous</small><em>dès ${fcfa(P.pharmacy)}</em></span>${ic('chev', 24)}</button>`;
+  function services(P, track) {
+    return html`<div class="svcs${track ? '' : ' n3'}">
+      <button type="button" class="svc g" data-act="start" data-flow="send" data-vid="h1"><span class="ilbox">${il('send', 56)}</span><span class="st"><b>Envoyer un colis</b><em>dès ${fcfa(P.small)}</em></span></button>
+      <button type="button" class="svc t" data-act="start" data-flow="pickup" data-vid="h2"><span class="ilbox">${il('pickup', 56)}</span><span class="st"><b>Récupérer un colis</b><em>dès ${fcfa(P.small)}</em></span></button>
+      <button type="button" class="svc b" data-act="start" data-flow="pharma" data-vid="h3"><span class="ilbox">${il('pharmacy', 56)}</span><span class="st"><b>Pharmacie</b><em>dès ${fcfa(P.pharmacy)}</em></span></button>
+      ${track ? html`<a class="svc y" href="#/orders"><span class="ilbox">${il('st-moving', 56)}</span><span class="st"><b>Suivre mon colis</b><em>en direct</em></span></a>` : ''}
+    </div>`;
   }
   function homeView(hello) {
     const P = NZ.prices(), co = NZ.company();
     const first = firstOf(NZ.user());
     return html`<div class="home">
-      ${hello ? html`<div class="hello"><div class="ht"><h1>Bonjour${first ? ' ' + first : ''} !</h1><p>Que voulez-vous faire ?</p></div></div>` : ''}
+      ${hello ? html`<div class="hello"><svg class="hero-art" aria-hidden="true"><use href="#scene-hero" width="100%" height="100%"/></svg><div class="ht"><h1>Bonjour${first ? ' ' + first : ''} !</h1><p>Que voulez-vous faire ?</p><span class="chip">${ic('pin', 16)}Agadez</span></div></div>` : ''}
       ${co.maintenance ? html`<div class="err-box">${ic('alert', 26)}<div>Les nouvelles commandes sont suspendues pour le moment.</div></div>` : ''}
-      ${services(P)}
+      ${services(P, hello)}
     </div>`;
   }
   NZ.route('/', async (ctx) => {

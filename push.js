@@ -14,6 +14,17 @@
   const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const permission = () => (supported() ? Notification.permission : 'unsupported');   // default | granted | denied | unsupported
   const swReady = (ms = 6000) => Promise.race([navigator.serviceWorker.ready, sleep(ms).then(() => { throw new Error('Le téléphone n\'est pas prêt, réessayez dans un instant.'); })]);
+  // une opération du navigateur qui ne répond jamais ne doit jamais bloquer la suite
+  const within = (p, ms, msg) => Promise.race([p, sleep(ms).then(() => { throw new Error(msg || 'Le téléphone ne répond pas. Réessayez dans un instant.'); })]);
+  const K_DBG = 'nz.push.dbg';       // dernier contrôle de ce téléphone (affiché en petit dans l'écran des alertes)
+  const note = (s) => { try { store.set(K_DBG, { s, t: Date.now() }); } catch (e) { /* ignore */ } };
+  const diag = () => {
+    const d = store.get(K_DBG, null);
+    if (!d || !d.s) return '';
+    let h = '';
+    try { h = new Date(d.t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); } catch (e) { /* ignore */ }
+    return 'Dernier contrôle : ' + d.s + (h ? ' · ' + h : '');
+  };
   const fromB64u = (s) => {
     const p = String(s).replace(/-/g, '+').replace(/_/g, '/');
     const b = atob(p + '='.repeat((4 - (p.length % 4)) % 4));
@@ -28,7 +39,7 @@
 
   async function current() {
     if (!supported()) return null;
-    try { return await (await swReady(2500)).pushManager.getSubscription(); } catch (e) { return null; }
+    try { return await within((await swReady(2500)).pushManager.getSubscription(), 3000); } catch (e) { return null; }
   }
   // clé publique donnée par la base (la première fois, la fonction d'envoi la crée : on patiente un peu)
   async function serverKey() {
@@ -41,8 +52,10 @@
   }
   async function register(sub) {
     const j = sub.toJSON();
-    await NZ.api('push.sub', { endpoint: j.endpoint, keys: j.keys, ua: (navigator.userAgent || '').slice(0, 140) }, { retry: 1 });
+    const r = await NZ.api('push.sub', { endpoint: j.endpoint, keys: j.keys, ua: (navigator.userAgent || '').slice(0, 140) }, { retry: 1 });
     store.set(K_REG, { ep: j.endpoint, uid: NZ.user() && NZ.user().id, t: Date.now() });
+    note('téléphone inscrit');
+    return r;
   }
 
   /* Activer : à appeler depuis un bouton (le navigateur exige un geste de la personne). */
@@ -55,11 +68,22 @@
     const key = await serverKey();
     if (!key) throw new Error('Les alertes ne sont pas encore prêtes. Réessayez dans une minute.');
     const reg = await swReady();
-    let sub = await reg.pushManager.getSubscription();
+    let sub = await current();
     if (sub && !sameKey(sub, key)) { try { await sub.unsubscribe(); } catch (e) { /* ignore */ } sub = null; }
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(key) });
+    if (!sub) sub = await within(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(key) }), 20000);
     await register(sub);
     store.del(K_LATER);
+  }
+  /* Remet CE téléphone sur le compte connecté (sans rien demander si l'autorisation est déjà donnée).
+     Sert avant chaque test et à l'ouverture de l'écran « Alertes » : l'écran ne dit « activées » que si la base le confirme. */
+  async function ensure() {
+    if (!supported()) throw new Error('Ce téléphone ne permet pas les alertes.');
+    const p = permission();
+    if (p === 'denied') throw new Error('blocked');
+    if (p !== 'granted') throw new Error('later');
+    const sub = await current();
+    if (sub) { await register(sub); return; }
+    await enable();
   }
   async function disable() {
     const sub = await current();
@@ -78,32 +102,46 @@
     try { await NZ.api('push.unsub', { endpoint: reg.ep }, { timeout: 2500, retry: 0 }); } catch (e) { /* ignore */ }
   }
   // au démarrage et après connexion : ce téléphone reçoit les alertes du compte connecté
-  let syncing = null;
+  let syncing = null, syncAt = 0;
   function sync() {
-    if (syncing) return syncing;
-    syncing = (async () => {
+    if (syncing && Date.now() - syncAt < 25000) return syncing;
+    syncAt = Date.now();
+    const run = (async () => {
       try {
-        if (!NZ.session || permission() !== 'granted') return;
+        if (!NZ.session) { note('aucun compte connecté'); return; }
+        if (permission() !== 'granted') { note('autorisation : ' + permission()); return; }
         let sub = await current();
         if (!sub) {                                  // autorisé mais abonnement perdu : on le recrée
           const key = await serverKey();
-          if (!key) return;
-          sub = await (await swReady()).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(key) });
+          if (!key) { note('clé des alertes indisponible'); return; }
+          sub = await within((await swReady()).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(key) }), 20000);
         }
         const last = store.get(K_REG, null);
         const uid = NZ.user() && NZ.user().id;
-        if (last && last.ep === sub.endpoint && last.uid === uid && Date.now() - last.t < 6 * 3600000) return;
+        if (last && last.ep === sub.endpoint && last.uid === uid && Date.now() - last.t < 6 * 3600000) { note('déjà inscrit'); return; }
         await register(sub);
-      } catch (e) { /* silencieux : on réessaiera au prochain démarrage */ } finally { syncing = null; }
+      } catch (e) { note('erreur : ' + String((e && e.message) || e).slice(0, 50)); }   // silencieux : on réessaiera
     })();
-    return syncing;
+    /* le verrou se libère APRÈS l'avoir posé (un retour immédiat de la fonction ci-dessus finissait avant la pose :
+       le verrou restait alors collé pour toute la vie de la page et plus aucune inscription ne se faisait) */
+    syncing = run;
+    const free = () => { if (syncing === run) syncing = null; };
+    run.then(free, free);
+    return run;
+  }
+  // autre filet : à chaque changement d'écran et au retour dans l'application, au plus une vérification toutes les 30 s
+  let nudgeAt = 0;
+  function nudge() {
+    if (!NZ.session || permission() !== 'granted' || Date.now() - nudgeAt < 30000) return;
+    nudgeAt = Date.now();
+    sync();
   }
   async function status() {
     const p = permission();
     if (p !== 'granted') return { state: p };
     return { state: (await current()) ? 'on' : 'default' };
   }
-  NZ.push = { supported, permission, enable, disable, detach, sync, status, current };
+  NZ.push = { supported, permission, enable, ensure, disable, detach, sync, status, current };
 
   // branchements : connexion → sync ; déconnexion → detach
   const _set = NZ.setSession;
@@ -111,6 +149,8 @@
   const _out = NZ.logout;
   NZ.logout = async function (...a) { try { await detach(); } catch (e) { /* ignore */ } return _out.apply(this, a); };
   if (NZ.session) setTimeout(sync, 2500);
+  NZ.on('route', () => { setTimeout(nudge, 3500); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(nudge, 1500); });
   // toucher une notification quand l'application est déjà ouverte : le service worker nous dit où aller
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
@@ -162,6 +202,21 @@
   /* =====================================================================
      « Alertes sur ce téléphone » depuis Mon compte
      ===================================================================== */
+  // erreurs de ensure() / enable() : toujours une explication claire, jamais un message technique
+  function explain(e) {
+    const m = (e && e.message) || '';
+    if (m === 'blocked') return U.openOverlay(html`<h2>Alertes bloquées</h2>${blockedHelp()}${btn({ label: 'Compris', act: 'overlay-close', full: true })}`, { focus: false });
+    if (m === 'later') return openAsk();
+    return U.toast(m || 'Impossible pour le moment. Réessayez dans un instant.', 'err');
+  }
+  // « Envoyer un test » : d'abord on remet ce téléphone sur le compte connecté, puis on envoie
+  async function sendTest() {
+    try {
+      await ensure();
+      const r = await NZ.api('push.test', {});
+      U.toast(r.sent ? 'Test envoyé. Fermez l\'application : la notification arrive dans quelques secondes.' : 'Le test n\'a pas pu partir. Réessayez dans un instant.', r.sent ? 'ok' : 'err');
+    } catch (e) { explain(e); }
+  }
   NZ.act('push-account', async () => {
     const st = (await status()).state;
     if (st === 'unsupported') {
@@ -171,19 +226,22 @@
       return U.openOverlay(html`<h2>Alertes bloquées</h2>${blockedHelp()}${btn({ label: 'Compris', act: 'overlay-close', full: true })}`, { focus: false });
     }
     if (st === 'on') {
+      // l'écran ne dit « activées » que si la base connaît ce téléphone pour CE compte (sinon on le remet en place)
+      let bad = false;
+      try { await within(ensure(), 6000, 'lenteur'); } catch (e) { bad = !(e && (e.network || e.message === 'lenteur')); }
+      const small = diag() ? html`<p class="small muted" style="margin-top:14px">${diag()}</p>` : '';
+      if (bad) {
+        return U.openOverlay(html`<div class="pushask"><span class="pa-ic">${ic('bell', 34)}</span><h2>Alertes à réactiver</h2><p class="muted">Ce téléphone n'est pas encore relié à votre compte. Touchez le bouton ci-dessous.</p>
+          ${btn({ label: 'Réactiver les alertes', act: 'push-on', full: true, size: 'lg', icon: 'bell' })}${small}</div>`, { focus: false });
+      }
       return U.openOverlay(html`<div class="pushask"><span class="pa-ic ok">${ic('check', 34)}</span><h2>Alertes activées</h2><p class="muted">Ce téléphone est prévenu, même quand l'application est fermée.</p>
         ${btn({ label: 'Envoyer un test', act: 'push-test', full: true, icon: 'bell' })}
-        <div style="margin-top:10px">${btn({ label: 'Désactiver sur ce téléphone', kind: 'ghost', act: 'push-off', full: true })}</div></div>`, { focus: false });
+        <div style="margin-top:10px">${btn({ label: 'Désactiver sur ce téléphone', kind: 'ghost', act: 'push-off', full: true })}</div>${small}</div>`, { focus: false });
     }
     openAsk();
   });
   NZ.act('push-test', async (el) => {
-    await U.busy(el, async () => {
-      try {
-        const r = await NZ.api('push.test', {});
-        U.toast(r.sent ? 'Test envoyé : la notification arrive dans quelques secondes.' : 'Ce téléphone n\'est pas encore inscrit. Touchez « Activer les alertes ».', r.sent ? 'ok' : 'err');
-      } catch (e) { U.toast(e.message, 'err'); }
-    });
+    await U.busy(el, sendTest);
   });
   NZ.act('push-off', async (el) => {
     await U.busy(el, async () => { await disable(); U.closeOverlay(); U.toast('Alertes désactivées sur ce téléphone', 'ok'); });
@@ -254,12 +312,7 @@
     apRender();
   });
   NZ.act('ap-test', async (el) => {
-    await U.busy(el, async () => {
-      try {
-        const r = await NZ.api('push.test', {});
-        U.toast(r.sent ? 'Test envoyé : la notification arrive dans quelques secondes.' : 'Votre téléphone n\'est pas encore inscrit : activez d\'abord les alertes (Mon compte).', r.sent ? 'ok' : 'err');
-      } catch (e) { U.toast(e.message, 'err'); }
-    });
+    await U.busy(el, sendTest);
   });
   NZ.submit('ap-save', async (form) => {
     apSync();

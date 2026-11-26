@@ -5,7 +5,7 @@
    change cette ligne, donc le navigateur installe la nouvelle version tout seul. */
 'use strict';
 
-const BUILD = 'b7fd84ef53';
+const BUILD = 'df3924b839';
 const CACHE = 'nz-static-' + BUILD;
 
 const CORE = [
