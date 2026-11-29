@@ -104,34 +104,6 @@
     ctx.poll(4000, async () => { const { fresh } = await pull(false); if (fresh) paintList(false); });
   }, { roles: ['client'] });
 
-  /* ---------- côté équipe ---------- */
-  const thread = (t) => html`<a class="thread${t.waiting ? ' wait' : ''}" href="#/admin/chat/${t.client_id}"><span class="av">${U.initials(t.name)}</span>
-    <span class="tb"><b>${t.name}</b><span>${t.last_team ? 'Vous : ' : ''}${t.last_photo && !t.last_text ? 'Photo' : t.last_text}</span></span>
-    <span class="te">${fwhen(t.at)}${t.waiting ? html`<br><span class="dot">!</span>` : ''}</span></a>`;
-  NZ.route('/admin/chats', async (ctx) => {
-    ctx.shell({ title: 'Discussions', tab: 'chat' });
-    const load = async () => {
-      const r = await NZ.api('chat.threads', {});
-      NZ.chatUnread = r.items.filter((t) => t.waiting).length; NZ.paintBadges();
-      NZ.scrollKeep(() => ctx.main(r.items.length ? html`<div class="notice" style="margin-bottom:14px">${ic('clock', 20)}<div>Les messages et les photos disparaissent après 24 heures.</div></div>${r.items.map(thread)}`
-        : U.empty('chat', 'Aucune discussion', 'Les messages des clients apparaîtront ici. Ils disparaissent après 24 heures.')));
-    };
-    try { await load(); } catch (e) { return ctx.fail(e); }
-    ctx.poll(8000, load);
-  }, { roles: ['admin'] });
-
-  NZ.route('/admin/chat/:cid', async (ctx) => {
-    CH = { staff: true, cid: ctx.params.cid, order: '', items: [], last: 0, photo: '', sending: false, ctx };
-    ctx.shell({ title: 'Discussion', back: '#/admin/chats', tab: 'chat', cls: 'chatpg' });
-    let info;
-    try { info = (await pull(true)).r; } catch (e) { return ctx.fail(e); }
-    const c = info.client || {};
-    ctx.shell({ title: c.name || 'Client', back: '#/admin/chats', tab: 'chat', cls: 'chatpg', skeleton: false,
-      right: c.phone ? html`<a class="icon-btn" href="${U.telLink(c.phone)}" aria-label="Appeler">${ic('phone', 22)}</a>` : '' });
-    ctx.main(html`<div class="chat" id="chat-list"></div>${composeHtml()}`);
-    paintList(true);
-    ctx.poll(5000, async () => { const { fresh } = await pull(false); if (fresh) paintList(false); });
-  }, { roles: ['admin'] });
 
   /* ---------- gestes ---------- */
   K.onPhotoChat = (url) => {

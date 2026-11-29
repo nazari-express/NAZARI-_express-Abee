@@ -4,15 +4,30 @@
   const U = NZ.ui;
   const { html, str, ic, esc, btn, toast } = U;
 
-  /* ---------- stockage : ne bloque jamais, même si le navigateur le refuse ---------- */
+  /* ---------- deux applications, deux adresses ----------
+     Nazari Express (clients)         : site client  -> <meta name="nz-mode" content="client">
+     Nazari Équipe (livreurs, admin)  : site équipe  -> <meta name="nz-mode" content="team">
+     Les adresses des deux sites sont dans sites.js. */
+  const modeMeta = document.querySelector('meta[name="nz-mode"]');
+  const TEAM = !!modeMeta && modeMeta.getAttribute('content') === 'team';
+  NZ.MODE = TEAM ? 'team' : 'client';
+  NZ.loginPath = TEAM ? '/staff' : '/login';
+  const sites = () => NZ.sites || { client: '', team: '' };
+  function teamLabel() { return NZ.role() === 'admin' ? 'Administration' : 'Équipe'; }
+  function appName() { return TEAM ? 'Nazari Équipe' : NZ.company().name; }
+
+  /* ---------- stockage : ne bloque jamais, même si le navigateur le refuse ----------
+     L'application équipe range ses données sous « nzt. » (au cas où les deux applications seraient sous la même adresse). */
   const mem = {};
+  const skey = (k) => (TEAM && k.slice(0, 3) === 'nz.' ? 'nzt.' + k.slice(3) : k);
   const store = {
     get(k, d) {
+      k = skey(k);
       try { const v = localStorage.getItem(k); if (v !== null) return JSON.parse(v); } catch (e) { /* ignore */ }
       return k in mem ? mem[k] : d;
     },
-    set(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
-    del(k) { delete mem[k]; try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+    set(k, v) { k = skey(k); mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } },
+    del(k) { k = skey(k); delete mem[k]; try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
   };
   NZ.store = store;
 
@@ -83,17 +98,19 @@
   NZ.isStaff = () => ['driver', 'admin'].includes(NZ.role());
   NZ.setSession = (s) => { NZ.session = s; NZ.me = null; if (s) store.set('nz.s', s); else store.del('nz.s'); };
   NZ.homeHash = () => ({ admin: '#/admin', driver: '#/driver' }[NZ.role()] || '#/');
+  /* ce compte va-t-il avec cette application ? client -> application client ; livreur et administrateur -> application équipe */
+  NZ.fits = () => { const r = NZ.role(); return TEAM ? (r === 'admin' || r === 'driver') : (!r || r === 'client'); };
   NZ.authLost = function () {
     if (!NZ.session) return;
     NZ.setSession(null);
     toast('Votre session a expiré. Reconnectez-vous.', 'err');
-    NZ.go('/login', { replace: true });
+    NZ.go(NZ.loginPath, { replace: true });
   };
   NZ.logout = async function () {
     try { await api('logout', {}, { timeout: 6000 }); } catch (e) { /* hors ligne : on oublie quand même la session */ }
     NZ.setSession(null);
     NZ.draft = null;
-    NZ.go('/login', { replace: true });
+    NZ.go(NZ.loginPath, { replace: true });
   };
 
   /* ---------- configuration publique (prix, quartiers, partenaires) ---------- */
@@ -142,7 +159,7 @@
   NZ.prices = () => (NZ.config && NZ.config.prices) || { small: 1000, medium: 1500, large: 2500, xl: 5000, express: 1000, far: 500, pharmacy: 1000 };
   NZ.waHref = (text) => U.waLink(NZ.company().whatsapp, text);
   function brandParts() {
-    const n = String(NZ.company().name || 'Nazari Express').trim();
+    const n = TEAM ? 'Nazari Équipe' : String(NZ.company().name || 'Nazari Express').trim();
     const i = n.indexOf(' ');
     return i < 0 ? [n, ''] : [n.slice(0, i), n.slice(i + 1)];
   }
@@ -238,17 +255,6 @@
       { id: 'chat', label: 'Discussion', icon: 'chat', href: '#/chat' },
       { id: 'account', label: 'Compte', icon: 'user', href: '#/account' },
     ],
-    driver: [
-      { id: 'courses', label: 'Courses', icon: 'truck', href: '#/driver' },
-      { id: 'messages', label: 'Messages', icon: 'chat', href: '#/messages' },
-      { id: 'account', label: 'Compte', icon: 'user', href: '#/account' },
-    ],
-    admin: [
-      { id: 'home', label: 'Accueil', icon: 'home', href: '#/admin' },
-      { id: 'orders', label: 'Commandes', icon: 'list', href: '#/admin/orders' },
-      { id: 'chat', label: 'Discussions', icon: 'chat', href: '#/admin/chats' },
-      { id: 'more', label: 'Plus', icon: 'sliders', href: '#/admin/more' },
-    ],
   };
   function topbar(o) {
     const u = NZ.user();
@@ -258,7 +264,7 @@
     else if (o.back) left = html`<a class="icon-btn" href="${o.back}" aria-label="Retour">${ic('back')}</a>`;
     else if (o.brand && u && o.menu !== false) left = html`<button type="button" class="icon-btn" data-act="open-menu" aria-label="Ouvrir le menu">${ic('menu')}</button>`;
     const mid = o.brand
-      ? html`<div class="t-brand"><div class="wm"><svg class="logo" width="30" height="24" aria-hidden="true"><use href="#logo-mark"/></svg><span>${a}${b ? html`<b>${b}</b>` : ''}</span></div><small>${NZ.company().tagline}</small></div>`
+      ? html`<div class="t-brand"><div class="wm"><svg class="logo" width="30" height="24" aria-hidden="true"><use href="#logo-mark"/></svg><span>${a}${b ? html`<b>${b}</b>` : ''}</span></div><small>${TEAM ? teamLabel() : NZ.company().tagline}</small></div>`
       : html`<h1 class="t-title">${o.title}</h1>`;
     const right = o.right !== undefined ? o.right
       : o.brand ? html`<a class="icon-btn" href="#/messages" aria-label="Notifications">${ic('bell')}<span class="badge" data-badge="bell" hidden></span></a>` : '';
@@ -326,6 +332,25 @@
   });
   NZ.act('back', () => { if (history.length > 1) history.back(); else NZ.go('/'); });
 
+  /* ---------- mauvais endroit : un compte de l'équipe dans l'application client, ou un compte client dans l'application équipe ---------- */
+  function wrongPlace() {
+    const [a, b] = brandParts();
+    const toTeam = !TEAM;                                   // vrai : un livreur ou l'administrateur a ouvert l'application client
+    const url = toTeam ? sites().team : sites().client;
+    /* un compte de l'équipe encore inscrit aux alertes de CE site (ancienne application) : on le retire tout de suite, les alertes iront à Nazari Équipe */
+    if (toTeam && NZ.push && NZ.push.detach) { try { NZ.push.detach(); } catch (e) { /* ignore */ } }
+    document.title = appName();
+    app().innerHTML = str(html`<div class="auth"><div class="head"><svg class="logo" width="70" height="56" aria-hidden="true"><use href="#logo-mark"/></svg><div class="wm">${a}${b ? html`<b>${b}</b>` : ''}</div><p>${TEAM ? teamLabel() : NZ.company().tagline}</p></div>
+      <div class="body"><div class="card center">
+        <h2 class="h2" style="margin-bottom:8px">${toTeam ? 'Compte de l\'équipe' : 'Compte client'}</h2>
+        <p class="muted" style="margin-bottom:18px">${toTeam ? 'Les livreurs et l\'administrateur ont leur propre application : Nazari Équipe. Ouvrez-la avec ce compte.' : 'Cette application est réservée à l\'équipe (livreurs et administrateur). Les clients utilisent Nazari Express.'}</p>
+        <div class="stack">${url ? btn({ label: toTeam ? 'Ouvrir Nazari Équipe' : 'Ouvrir Nazari Express', href: url, full: true, size: 'lg' }) : ''}
+          ${btn({ label: 'Se déconnecter', kind: 'ghost', full: true, act: 'logout-now' })}</div>
+      </div></div></div>`);
+    window.scrollTo(0, 0);
+  }
+  NZ.act('logout-now', () => NZ.logout());
+
   /* ---------- répartiteur ---------- */
   async function dispatch() {
     const my = ++gen;
@@ -338,7 +363,12 @@
     const r = hit.r;
     const role = NZ.role();
 
-    if (!r.public && !NZ.session) { NZ.next = location.hash; return NZ.go('/login', { replace: true }); }
+    if (TEAM) {
+      /* application équipe : livreurs et administrateur ; sans session, seules la connexion et la création de compte (code d'invitation) sont accessibles */
+      if (!NZ.session) { if (path !== '/staff' && path !== '/staff/register' && path !== '/404') { NZ.next = location.hash; return NZ.go('/staff', { replace: true }); } }
+      else if (role === 'client') return wrongPlace();
+    } else if (role && role !== 'client') return wrongPlace();    // application client : aucun compte livreur ni administrateur ici
+    if (!r.public && !NZ.session) { NZ.next = location.hash; return NZ.go(NZ.loginPath, { replace: true }); }
     if (NZ.session && r.guestOnly) return NZ.go(NZ.homeHash().slice(1), { replace: true });
     if (path === '/' && role && role !== 'client') return NZ.go(NZ.homeHash().slice(1), { replace: true });
     if (r.roles && role && !r.roles.includes(role)) return NZ.go(NZ.homeHash().slice(1), { replace: true });
@@ -353,7 +383,7 @@
         app().innerHTML = str(html`<div class="shell${o.cls ? ' ' + o.cls : ''}">${topbar(o)}<main id="main" class="${o.flush ? 'flush' : ''}${tabs ? '' : ' no-tabs'}" tabindex="-1">${o.skeleton === false ? '' : U.skeleton(3)}</main>${tabs ? tabsHtml(o.tab) : ''}</div>`);
         paintBadges();
         window.scrollTo(0, 0);
-        document.title = (o.title ? o.title + ' · ' : '') + NZ.company().name;
+        document.title = (o.title ? o.title + ' · ' : '') + appName();
         return document.getElementById('main');
       },
       main(content) {
@@ -362,7 +392,7 @@
         if (m) m.innerHTML = str(content);
         return m;
       },
-      plain(content) { if (alive()) { app().innerHTML = str(content); window.scrollTo(0, 0); document.title = NZ.company().name; } },
+      plain(content) { if (alive()) { app().innerHTML = str(content); window.scrollTo(0, 0); document.title = appName(); } },
       poll(ms, fn) {
         const id = setInterval(() => { if (!alive() || document.hidden) return; fn().catch(() => {}); }, ms);
         polls.push({ id, fn: async () => { if (alive()) await fn(); } });

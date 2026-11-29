@@ -13,7 +13,19 @@
 
   const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const permission = () => (supported() ? Notification.permission : 'unsupported');   // default | granted | denied | unsupported
-  const swReady = (ms = 6000) => Promise.race([navigator.serviceWorker.ready, sleep(ms).then(() => { throw new Error('Le téléphone n\'est pas prêt, réessayez dans un instant.'); })]);
+  /* le service worker de CE site : on attend que son inscription (demandée par boot.js) soit active.
+     Jamais celui d'un autre site, même si les deux applications partageaient la même adresse. */
+  async function ownReg(ms) {
+    const end = Date.now() + ms;
+    const reg = await (NZ.swReg || Promise.resolve(null));
+    if (!reg) return new Promise(() => {});
+    while (!reg.active) {
+      if (Date.now() > end) return new Promise(() => {});
+      await sleep(200);
+    }
+    return reg;
+  }
+  const swReady = (ms = 6000) => Promise.race([ownReg(ms), sleep(ms).then(() => { throw new Error('Le téléphone n\'est pas prêt, réessayez dans un instant.'); })]);
   // une opération du navigateur qui ne répond jamais ne doit jamais bloquer la suite
   const within = (p, ms, msg) => Promise.race([p, sleep(ms).then(() => { throw new Error(msg || 'Le téléphone ne répond pas. Réessayez dans un instant.'); })]);
   const K_DBG = 'nz.push.dbg';       // dernier contrôle de ce téléphone (affiché en petit dans l'écran des alertes)
@@ -101,6 +113,8 @@
     if (!reg || !reg.ep || !NZ.session) return;
     try { await NZ.api('push.unsub', { endpoint: reg.ep }, { timeout: 2500, retry: 0 }); } catch (e) { /* ignore */ }
   }
+  /* ce compte va-t-il avec cette application ? Sinon : aucune inscription aux alertes de ce site, et aucune question. */
+  const fits = () => NZ.fits();
   // au démarrage et après connexion : ce téléphone reçoit les alertes du compte connecté
   let syncing = null, syncAt = 0;
   function sync() {
@@ -109,6 +123,7 @@
     const run = (async () => {
       try {
         if (!NZ.session) { note('aucun compte connecté'); return; }
+        if (!fits()) { note('compte de l\'autre application'); return; }
         if (permission() !== 'granted') { note('autorisation : ' + permission()); return; }
         let sub = await current();
         if (!sub) {                                  // autorisé mais abonnement perdu : on le recrée
@@ -141,7 +156,7 @@
     if (p !== 'granted') return { state: p };
     return { state: (await current()) ? 'on' : 'default' };
   }
-  NZ.push = { supported, permission, enable, ensure, disable, detach, sync, status, current };
+  NZ.push = { supported, permission, enable, ensure, disable, detach, sync, status, current, scope: async () => (await swReady()).scope };
 
   // branchements : connexion → sync ; déconnexion → detach
   const _set = NZ.setSession;
@@ -177,7 +192,7 @@
   const HOMES = ['', '#/', '#/driver', '#/admin'];
   let asked = false;
   function maybeAsk() {
-    if (asked || !NZ.session || permission() !== 'default') return;
+    if (asked || !NZ.session || !fits() || permission() !== 'default') return;
     const later = store.get(K_LATER, 0);
     if (later && Date.now() - later < 7 * DAY) return;
     if (!HOMES.includes(location.hash) || document.getElementById('overlay')) return;
@@ -247,84 +262,4 @@
     await U.busy(el, async () => { await disable(); U.closeOverlay(); U.toast('Alertes désactivées sur ce téléphone', 'ok'); });
   });
 
-  /* =====================================================================
-     Administrateur : Plus → Alertes du téléphone (message du jour)
-     ===================================================================== */
-  const AP = { d: null, ctx: null };
-  const pad = (n) => (n < 10 ? '0' + n : String(n));
-  const hourOptions = (cur) => {
-    const hs = []; for (let h = 5; h <= 21; h++) hs.push(h);
-    if (Number.isInteger(cur) && !hs.includes(cur)) { hs.push(cur); hs.sort((a, b) => a - b); }
-    return hs.map((h) => ({ v: String(h), t: pad(h) + ' h' }));
-  };
-  const plural = (n, one, many) => (n > 1 ? many : one);
-  const switchRow = (name, title, sub, on) => html`<div style="display:flex;align-items:center;gap:14px;margin-top:14px"><div style="flex:1"><div style="font-weight:700">${title}</div><div class="small muted">${sub}</div></div><label class="switch"><input type="checkbox" name="${name}"${on ? U.raw(' checked') : ''} aria-label="${title}"><i></i></label></div>`;
-  function msgBlock(m, i) {
-    return html`<div class="ap-msg">${field({ label: 'Message ' + (i + 1), kind: 'textarea', name: 'm' + i, rows: 3, maxlength: 160, value: m.body })}
-      <div class="ap-foot"><label class="ap-on"><span class="switch"><input type="checkbox" name="a${i}"${m.active ? U.raw(' checked') : ''} aria-label="Message ${i + 1} actif"><i></i></span><span class="small">Actif</span></label>
-      <button type="button" class="ap-del" data-act="ap-del" data-i="${i}">${ic('trash', 18)} Supprimer</button></div></div>`;
-  }
-  function apView() {
-    const d = AP.d, n = d.devices || {};
-    const total = (n.client || 0) + (n.driver || 0) + (n.admin || 0);
-    return html`<div class="card ap-head"><span class="pa-ic">${ic('bell', 26)}</span><div><b>${total} téléphone${plural(total, '', 's')} inscrit${plural(total, '', 's')}</b>
-        <div class="small muted">${n.client || 0} client${plural(n.client, '', 's')} · ${n.driver || 0} livreur${plural(n.driver, '', 's')} · ${n.admin || 0} administrateur${plural(n.admin, '', 's')}</div></div></div>
-      ${d.ready ? '' : html`<div class="card" data-vid="ap-notready"><b>Pas encore prêt</b><p class="small muted" style="margin-top:6px">La fonction d'envoi des alertes n'est pas encore activée sur la base de données. Les alertes dans l'application continuent de fonctionner.</p></div>`}
-      <div style="margin:4px 0 14px">${btn({ label: 'M\'envoyer un test', kind: 'ghost', full: true, icon: 'bell', act: 'ap-test' })}</div>
-      <form class="card" data-submit="ap-save" novalidate>
-        <h3 style="margin-bottom:6px">Message du jour</h3>
-        <p class="small muted">Un message par jour est envoyé aux clients qui ont activé les alertes, même sans commande. Chaque jour, on passe au message suivant de la liste.</p>
-        ${switchRow('daily_on', 'Envoyer un message chaque jour', 'Coupez-le pour ne plus rien envoyer', d.daily_on)}
-        <div style="margin-top:12px">${field({ label: 'Heure d\'envoi (heure d\'Agadez)', kind: 'select', name: 'daily_hour', value: String(d.daily_hour), options: hourOptions(d.daily_hour) })}</div>
-        <div class="h-sec">Les messages (${d.messages.length})</div>
-        ${d.messages.map(msgBlock)}
-        <div style="margin:10px 0 16px">${btn({ label: 'Ajouter un message', kind: 'ghost', full: true, icon: 'plus', act: 'ap-add' })}</div>
-        ${btn({ label: 'Enregistrer', type: 'submit', full: true, size: 'lg' })}</form>
-      <p class="small muted" style="margin:12px 4px">Les annonces (Plus → Annonces), les commandes, les courses et les messages de la discussion sont aussi envoyés sur les téléphones.</p>`;
-  }
-  const apRender = () => NZ.scrollKeep(() => AP.ctx.main(apView()));
-  function apSync() {
-    const f = document.querySelector('form[data-submit="ap-save"]');
-    if (!f || !AP.d) return;
-    const v = U.formData(f);
-    AP.d.daily_on = !!v.daily_on;
-    if (v.daily_hour != null) AP.d.daily_hour = parseInt(v.daily_hour, 10);
-    AP.d.messages.forEach((m, i) => { if (('m' + i) in v) m.body = v['m' + i]; m.active = !!v['a' + i]; });
-  }
-  NZ.route('/admin/push', async (ctx) => {
-    ctx.shell({ title: 'Alertes du téléphone', back: '#/admin/more', tab: 'more', skeleton: false });
-    AP.ctx = ctx;
-    try { AP.d = await NZ.api('push.admin', {}); } catch (e) { return ctx.fail(e); }
-    ctx.main(apView());
-  }, { roles: ['admin'] });
-  NZ.act('ap-add', () => {
-    apSync();
-    if (AP.d.messages.length >= 40) return U.toast('40 messages au maximum.', 'err');
-    AP.d.messages.push({ id: null, body: '', active: true });
-    apRender();
-  });
-  NZ.act('ap-del', async (el) => {
-    apSync();
-    const i = parseInt(el.dataset.i, 10), m = AP.d.messages[i];
-    if (!m) return;
-    if (m.body.trim() && !(await U.confirmBox({ title: 'Supprimer ce message ?', text: m.body.slice(0, 120), ok: 'Supprimer', danger: true }))) return;
-    AP.d.messages.splice(i, 1);
-    apRender();
-  });
-  NZ.act('ap-test', async (el) => {
-    await U.busy(el, sendTest);
-  });
-  NZ.submit('ap-save', async (form) => {
-    apSync();
-    const d = AP.d;
-    const msgs = d.messages.filter((m) => m.body.trim() !== '');
-    if (msgs.some((m) => m.body.trim().length < 5)) return U.toast('Chaque message doit avoir au moins 5 lettres.', 'err');
-    await U.busy(form.querySelector('button[type=submit]'), async () => {
-      try {
-        AP.d = await NZ.api('push.admin.save', { daily_on: d.daily_on, daily_hour: d.daily_hour, messages: msgs.map((m) => (m.id ? { id: m.id, body: m.body.trim(), active: m.active } : { body: m.body.trim(), active: m.active })) });
-        apRender();
-        U.toast('Enregistré', 'ok');
-      } catch (e) { U.toast(e.message, 'err'); }
-    });
-  });
 })((window.NZ = window.NZ || {}));

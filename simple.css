@@ -461,3 +461,4 @@ svg.il { display: block; flex: none; }
 .pl-loc { position: absolute; left: 10px; bottom: 34px; z-index: 6; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 14px; background: #fff; color: #1d2a22; font: 800 15px/1 system-ui, sans-serif; padding: 12px 14px; box-shadow: 0 2px 9px rgba(0, 0, 0, 0.32); cursor: pointer; touch-action: manipulation; }
 .pl-full .fs .pl-coord { margin: 6px 0 10px; font: 700 15px/1.2 ui-monospace, Menlo, Consolas, monospace; color: var(--forest, #03381c); letter-spacing: 0.02em; }
 .pl-full .fs .btn-row { margin-top: 4px; }
+

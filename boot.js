@@ -16,7 +16,7 @@
 
   /* alertes : nouvelle commande (admin), nouvelle course (livreur), nouveau message */
   NZ.on('me', (m, prev) => {
-    if (!prev || !m.user) return;
+    if (!prev || !m.user || !NZ.fits()) return;
     const c = m.counts || {}, p = prev.counts || {};
     const role = m.user.role;
     if (role === 'admin' && (c.new || 0) > (p.new || 0)) { U.beep(); U.toast('Nouvelle commande reçue', 'ok'); }
@@ -30,7 +30,7 @@
   /* discussion : pastille « nouveau message » et alerte (toutes les 20 s, très léger) */
   const onChatPage = () => /^#\/(chat|admin\/chat\/)/.test(location.hash);
   async function peekChat() {
-    if (document.hidden || !NZ.session) return;
+    if (document.hidden || !NZ.session || !NZ.fits()) return;
     const role = NZ.role();
     if (role !== 'client' && role !== 'admin') return;
     try {
@@ -99,7 +99,13 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 
+  /* le service worker de ce site (sw.js) : l'application s'ouvre vite, même hors connexion.
+     NZ.swReg : l'inscription de CE site, que push.js attend pour les alertes. */
+  NZ.swReg = Promise.resolve(null);
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+    NZ.swReg = new Promise((resolve) => {
+      const go = () => navigator.serviceWorker.register('sw.js').then(resolve, () => resolve(null));
+      if (document.readyState === 'complete') go(); else window.addEventListener('load', go);
+    });
   }
 })((window.NZ = window.NZ || {}));

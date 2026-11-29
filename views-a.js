@@ -4,16 +4,12 @@
   const U = NZ.ui, V = NZ.v;
   const { html, raw, str, ic, btn, field, fcfa, fwhen, empty, row, statusChip, SERVICE } = U;
 
-  const orderHref = (id) => (NZ.role() === 'admin' ? '#/admin/order/' : NZ.role() === 'driver' ? '#/driver/order/' : '#/order/') + id;
+  const orderHref = (id) => '#/order/' + id;
   NZ.orderHref = orderHref;
 
   /* =====================================================================
      Connexion et création de compte
      ===================================================================== */
-  function authPage(inner) {
-    const [a, b] = NZ.brandParts();
-    return html`<div class="auth"><div class="head"><svg class="logo" width="70" height="56" aria-hidden="true"><use href="#logo-mark"/></svg><div class="wm">${a}${b ? html`<b>${b}</b>` : ''}</div><p>${NZ.company().tagline}</p></div><div class="body">${inner}</div></div>`;
-  }
   const safeNext = (h) => (typeof h === 'string' && /^#\/[A-Za-z0-9/_?=&.%-]*$/.test(h) && !/^#\/(login|register|staff)/.test(h) ? h : '');
   async function afterAuth(r) {
     NZ.setSession({ token: r.token, user: r.user });
@@ -25,68 +21,17 @@
     else NZ.go(NZ.homeHash().slice(1), { replace: true });
   }
   NZ.afterAuth = afterAuth;
-  let authCtx = null, LOGIN = {}, REG = {};
-
-  const loginView = () => {
-    const wa = NZ.waHref('Bonjour, j\'ai oublié mon code PIN Nazari Express.');
-    return authPage(html`<form class="card" data-submit="login" novalidate>
-        <h2 class="h2" style="margin-bottom:14px">Connexion de l'équipe</h2>
-        ${V.errBox(LOGIN.err)}
-        ${field({ label: 'Numéro de téléphone', kind: 'phone', name: 'phone', value: LOGIN.phone, autocomplete: 'tel-national', error: LOGIN.errors.phone })}
-        ${field({ label: 'Code PIN', kind: 'pin', name: 'pin', autocomplete: 'current-password', error: LOGIN.errors.pin })}
-        <div style="margin-top:18px">${btn({ label: 'Se connecter', type: 'submit', full: true, size: 'lg' })}</div>
-      </form>
-      <p class="center" style="margin-top:18px">Nouveau dans l'équipe ? <a href="#/staff/register"><b>Créer mon compte</b></a></p>
-      <p class="center" style="margin-top:10px"><a href="#/login">Vous êtes client ? Entrez ici</a></p>
-      <p class="center small muted" style="margin-top:10px"><a href="#/tarifs">Voir nos tarifs</a>${wa ? html` · <a href="${wa}" target="_blank" rel="noopener noreferrer">Code oublié ?</a>` : ''}</p>`);
+  /* l'équipe (livreurs, administrateur) a sa propre application : on y envoie, avec le même lien (anciens liens, anciens signets) */
+  const goTeam = (ctx) => {
+    const t = (NZ.sites && NZ.sites.team) || '';
+    if (/^https:\/\//.test(t)) { location.replace(t + location.hash); return; }
+    ctx.plain(html`<div class="auth"><div class="head"><svg class="logo" width="70" height="56" aria-hidden="true"><use href="#logo-mark"/></svg><div class="wm">Nazari<b>Express</b></div><p>${NZ.company().tagline}</p></div>
+      <div class="body"><div class="card center"><h2 class="h2" style="margin-bottom:8px">Application de l'équipe</h2>
+        <p class="muted" style="margin-bottom:18px">Les livreurs et l'administrateur ont leur propre application. Demandez son adresse à l'administrateur.</p>
+        ${btn({ label: 'Retour', href: '#/login', full: true, size: 'lg' })}</div></div></div>`);
   };
-  const drawLogin = () => authCtx.plain(loginView());
-  NZ.route('/staff', (ctx) => { authCtx = ctx; LOGIN = { phone: '', err: '', errors: {} }; drawLogin(); }, { public: true, guestOnly: true });
-  NZ.submit('login', async (form) => {
-    const d = U.formData(form);
-    LOGIN = { phone: d.phone, err: '', errors: {} };
-    if (d.phone.length !== 8) LOGIN.errors.phone = 'Entrez les 8 chiffres de votre numéro.';
-    if (!d.pin) LOGIN.errors.pin = 'Entrez votre code PIN.';
-    if (Object.keys(LOGIN.errors).length) return drawLogin();
-    await U.busy(form.querySelector('button[type=submit]'), async () => {
-      try { await afterAuth(await NZ.api('login', { phone: d.phone, pin: d.pin }, { anon: true })); } catch (e) { LOGIN.err = e.message; drawLogin(); }
-    });
-  });
-
-  const registerView = () => authPage(html`<form class="card" data-submit="register" novalidate>
-      <h2 class="h2" style="margin-bottom:14px">Compte de l'équipe</h2>
-      ${V.errBox(REG.err)}
-      ${field({ label: 'Votre nom', name: 'name', value: REG.name, autocomplete: 'name', placeholder: 'Ex. Abdou Moussa', error: REG.errors.name, maxlength: 60 })}
-      ${field({ label: 'Numéro de téléphone', kind: 'phone', name: 'phone', value: REG.phone, autocomplete: 'tel-national', error: REG.errors.phone })}
-      ${field({ label: 'Choisissez un code PIN', kind: 'pin', name: 'pin', value: REG.pin, autocomplete: 'new-password', hint: REG.invite ? '6 à 10 chiffres pour un compte de l\'équipe. Évitez 123456 et les chiffres répétés.' : '4 à 8 chiffres. Évitez 1234 ou 0000. Gardez-le pour vous.', error: REG.errors.pin })}
-      ${field({ label: 'Confirmez le code PIN', kind: 'pin', name: 'pin2', value: REG.pin2, autocomplete: 'new-password', error: REG.errors.pin2 })}
-      ${REG.invite
-        ? field({ label: 'Code d\'invitation', name: 'invite', value: REG.code, placeholder: 'XXXX-XXXX-XXXX', hint: 'Donné par l\'administrateur (livreurs et équipe).', error: REG.errors.invite, attrs: 'autocapitalize="characters" spellcheck="false"' })
-        : html`<div style="margin-top:12px"><button type="button" class="link-btn" data-act="reg-invite">J'ai un code d'invitation</button></div>`}
-      <div style="margin-top:14px">${btn({ label: 'Créer mon compte', type: 'submit', full: true, size: 'lg' })}</div>
-    </form>
-    <p class="center" style="margin-top:18px">Déjà un compte ? <a href="#/staff"><b>Se connecter</b></a></p>`);
-  const drawReg = () => authCtx.plain(registerView());
-  NZ.route('/staff/register', (ctx) => { authCtx = ctx; REG = { name: '', phone: '', code: '', pin: '', pin2: '', invite: true, err: '', errors: {} }; drawReg(); }, { public: true, guestOnly: true });
-  NZ.act('reg-invite', (el) => { const d = U.formData(el.closest('form')); REG.name = d.name; REG.phone = d.phone; REG.pin = d.pin; REG.pin2 = d.pin2; REG.invite = true; REG.err = ''; REG.errors = {}; drawReg(); });
-  NZ.submit('register', async (form) => {
-    const d = U.formData(form);
-    REG = { name: d.name, phone: d.phone, code: d.invite || '', pin: d.pin, pin2: d.pin2, invite: REG.invite, err: '', errors: {} };
-    const staff = REG.invite && REG.code.trim() !== '';
-    if (d.name.trim().length < 2) REG.errors.name = 'Entrez votre nom (2 lettres minimum).';
-    if (d.phone.length !== 8) REG.errors.phone = 'Entrez les 8 chiffres de votre numéro.';
-    if (!(staff ? /^[0-9]{6,10}$/ : /^[0-9]{4,8}$/).test(d.pin)) REG.errors.pin = staff ? 'Le code PIN doit contenir 6 à 10 chiffres.' : 'Le code PIN doit contenir 4 à 8 chiffres.';
-    else if (NZ.weakPin(d.pin)) REG.errors.pin = NZ.WEAK_PIN_MSG;
-    else if (d.pin !== d.pin2) REG.errors.pin2 = 'Les deux codes PIN ne sont pas identiques.';
-    if (Object.keys(REG.errors).length) return drawReg();
-    await U.busy(form.querySelector('button[type=submit]'), async () => {
-      try { await afterAuth(await NZ.api('register', { name: d.name, phone: d.phone, pin: d.pin, invite: REG.code }, { anon: true })); } catch (e) {
-        const map = { invalid_phone: 'phone', phone_taken: 'phone', invalid_pin: 'pin', weak_pin: 'pin', invite: 'invite' };
-        if (map[e.code]) REG.errors[map[e.code]] = e.message; else REG.err = e.message;
-        drawReg();
-      }
-    });
-  });
+  NZ.route('/staff', goTeam, { public: true });
+  NZ.route('/staff/register', goTeam, { public: true });
 
   /* 404 */
   NZ.route('/404', (ctx) => {
@@ -162,7 +107,10 @@
   /* =====================================================================
      Partager l'application : code QR, lien, WhatsApp
      ===================================================================== */
-  const appUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
+  /* ownUrl : l'adresse de CETTE application · appUrl : l'adresse à partager = toujours celle de l'application client */
+  const ownUrl = () => location.origin + location.pathname.replace(/index\.html$/, '');
+  NZ.ownUrl = ownUrl;
+  const appUrl = () => (NZ.MODE === 'team' && NZ.sites && NZ.sites.client) || ownUrl();
   NZ.appUrl = appUrl;
   NZ.route('/share', (ctx) => {
     publicShell(ctx, 'Partager l\'application', 'account');
