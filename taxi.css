@@ -1,0 +1,97 @@
+/* Nazari Express — réservation de taxi : écrans du client (réserver, payer, ticket, vérification) et de l'équipe (reçus, taxis).
+   Mêmes couleurs, mêmes tailles de boutons et de tuiles que le reste de l'application : rien n'est redimensionné ici. */
+
+.nw { white-space: nowrap; }
+
+/* ---------- client : accueil du taxi ---------- */
+.tx-hero { display: flex; align-items: center; gap: 8px; background: #fff3cf; border: 2px solid #f1dc9e; border-radius: 22px; padding: 8px 14px 8px 6px; margin-bottom: 6px; box-shadow: 0 4px 0 #ecd48a; }
+.tx-hero svg.il { flex: none; width: 88px; height: 88px; }
+.tx-hero h1 { font-size: 20px; line-height: 1.15; font-weight: 800; color: var(--forest); letter-spacing: -0.02em; }
+.tx-hero p { margin-top: 4px; font-size: 14.5px; font-weight: 600; color: #6b4a00; line-height: 1.3; }
+.tx-sec { margin: 20px 2px 10px; font-size: 18px; line-height: 1.2; font-weight: 800; color: var(--forest); }
+.tx-tile { width: 100%; margin-bottom: 10px; }
+.tx-tile .pp { width: 56px; height: 56px; }
+.tx-tile .pp.has { border-radius: 14px; }
+.tx-tile .tx { flex: 1; min-width: 0; }
+.tx-tile .tt { font-size: 17.5px; }
+.tx-price { flex: none; text-align: right; line-height: 1.1; color: var(--green); }
+.tx-price b { display: block; font-size: 21px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.tx-price small { display: block; font-size: 12.5px; font-weight: 700; color: var(--cl-soft); }
+.tx-off { display: flex; align-items: center; gap: 10px; background: #fff7df; border: 2px solid #f1dc9e; border-radius: 16px; padding: 8px 12px; margin: 10px 0 0; font-size: 14.5px; font-weight: 700; color: #6b4a00; }
+
+/* ---------- client : nombre de personnes ---------- */
+.pax { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 4px 0 14px; }
+.pax button { flex: none; width: 68px; height: 68px; border-radius: 22px; border: 2px solid var(--cl-line); background: #fff; color: var(--green); display: grid; place-items: center; box-shadow: 0 4px 0 var(--cl-line-d); }
+.pax button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--cl-line-d); }
+.pax button[disabled] { opacity: 0.35; box-shadow: none; }
+.pax .n { min-width: 112px; text-align: center; font-size: 66px; line-height: 1; font-weight: 800; color: var(--forest); font-variant-numeric: tabular-nums; }
+.pax .n small { display: block; margin-top: 6px; font-size: 16px; font-weight: 700; color: var(--cl-soft); }
+
+/* ---------- client : jour, heure ---------- */
+.tile.wide { grid-column: 1 / -1; }
+.tile.dayt svg.il { width: 54px; height: 54px; margin: -2px 0 0; }
+.tx-or { margin: 16px 2px 8px; font-size: 15px; font-weight: 700; color: var(--cl-soft); text-align: center; }
+.tx-quart { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* ---------- client : paiement ---------- */
+.tx-meth { width: 100%; margin-bottom: 10px; }
+.tx-meth .tx { flex: 1; min-width: 0; }
+.tx-meth .tt { font-size: 19px; }
+.tx-meth .ts { font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.tx-meth .mk { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--cl-line-d); background: #fff; display: grid; place-items: center; color: #fff; }
+.tx-meth.sel .mk { background: var(--green); border-color: var(--green); }
+.tx-send { background: #fff; border: 3px solid var(--green); border-radius: 22px; padding: 12px 14px 14px; text-align: center; box-shadow: 0 4px 0 var(--green-dd); margin: 4px 0 14px; }
+.tx-send small { display: block; font-size: 15px; font-weight: 700; color: var(--cl-soft); }
+.tx-send .amt { display: block; font-size: 30px; line-height: 1.1; font-weight: 800; color: var(--forest); letter-spacing: -0.02em; margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
+.tx-send .nb { display: block; font-size: 33px; line-height: 1.1; font-weight: 800; color: var(--green); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.tx-send .who { display: block; margin-top: 4px; font-size: 16px; font-weight: 700; color: var(--cl-ink); }
+.tx-send .btn { margin-top: 10px; }
+.tx-step { display: flex; align-items: center; gap: 10px; margin: 16px 2px 8px; font-size: 18px; font-weight: 800; color: var(--forest); }
+.tx-step i { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: #fff; display: grid; place-items: center; font-style: normal; font-size: 16px; font-weight: 800; }
+.pframe.rc { aspect-ratio: auto; min-height: 150px; padding: 8px; }
+.pframe.rc img { width: 100%; height: auto; max-height: 340px; object-fit: contain; background: #fff; border-radius: 12px; }
+.pframe.rc svg.il { width: 96px; height: 96px; }
+
+/* ---------- client : ticket ---------- */
+.tx-ticket { position: relative; background: #fff; border: 3px solid var(--green); border-radius: 26px; padding: 14px 16px 14px; text-align: center; box-shadow: 0 5px 0 var(--green-dd); margin-top: 12px; }
+.tx-ticket .hd { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--green-d); }
+.tx-ticket .qrbox { margin: 10px auto 6px; width: min(100%, 248px); background: #fff; padding: 4px; border-radius: 16px; border: 2px solid var(--cl-line); }
+.tx-ticket svg.qr { display: block; width: 100%; height: auto; }
+.tx-ticket .code { display: block; font-size: 31px; line-height: 1.15; font-weight: 800; letter-spacing: 0.06em; color: var(--forest); font-variant-numeric: tabular-nums; }
+.tx-ticket .sep { border-top: 3px dashed var(--cl-line-d); margin: 12px -4px 4px; }
+.tx-ticket .big { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 8px 0 2px; color: var(--forest); font-weight: 800; }
+.tx-ticket .big b { font-size: 46px; line-height: 1; letter-spacing: -0.03em; }
+.tx-ticket .big span { font-size: 20px; }
+.tx-ticket .rec { border: 0; box-shadow: none; padding: 0; text-align: left; }
+.tx-ticket.used { border-color: #b9c9bf; box-shadow: 0 5px 0 #98aa9f; }
+.tx-ticket.used svg.qr { opacity: 0.35; }
+.tx-ticket.used .code { color: #8a9a90; text-decoration: line-through; }
+.tx-hint { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; font-size: 15.5px; font-weight: 700; color: var(--green-d); background: var(--mint); border: 2px solid var(--mint-2); border-radius: 16px; padding: 8px 12px; }
+
+/* ---------- vérification d'un ticket (chauffeur) ---------- */
+.tx-vf { text-align: center; border-radius: 26px; padding: 14px 14px 16px; background: var(--mint); border: 3px solid var(--green); margin-top: 6px; }
+.tx-vf.warn { background: #fff3d6; border-color: #f1dc9e; }
+.tx-vf.bad { background: #fde9e6; border-color: #f3b9b2; }
+.tx-vf .il { margin: 0 auto 4px; }
+.tx-vf h1 { font-size: 27px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; color: var(--forest); }
+.tx-vf p { margin-top: 4px; font-size: 16px; font-weight: 600; color: var(--cl-soft); }
+.tx-vf .code { display: inline-block; margin-top: 10px; background: #fff; border-radius: 14px; padding: 5px 12px; font-weight: 800; font-size: 17px; color: var(--cl-soft); letter-spacing: 0.05em; }
+.tx-vf .big { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin-top: 10px; color: var(--forest); font-weight: 800; }
+.tx-vf .big b { font-size: 56px; line-height: 1; }
+.tx-vf .big span { font-size: 22px; }
+
+/* ---------- équipe : reçus, taxis, numéros de paiement ---------- */
+.tx-rc { display: block; width: 100%; padding: 0; border: 2px solid var(--line-2, #dde6e0); border-radius: 14px; background: #fff; overflow: hidden; }
+.tx-rc img { display: block; width: 100%; max-height: 420px; object-fit: contain; background: #f5f7f6; }
+.tx-rc-empty { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 90px; border: 2px dashed var(--line-2, #dde6e0); border-radius: 14px; color: var(--slate, #5b6b62); font-weight: 600; }
+.tx-big-n { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.tx-amount { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; background: var(--mint); border-radius: 14px; padding: 10px 14px; margin-top: 12px; }
+.tx-amount span { font-weight: 700; color: var(--green-d); }
+.tx-amount b { font-size: 24px; font-weight: 800; color: var(--forest); font-variant-numeric: tabular-nums; }
+.tx-next { margin-top: 12px; }
+.tx-next .btn + .btn { margin-top: 8px; }
+.tx-search { margin-bottom: 10px; }
+.ppick .ppb { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+
+/* carte « Taxi » de l'accueil administrateur */
+.ah-card.v { --c: #6b4fbb; --cd: #4a3490; }

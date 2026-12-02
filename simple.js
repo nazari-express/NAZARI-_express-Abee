@@ -214,11 +214,12 @@
       <span class="op">${priceShort(o)}</span></a>`;
   }
   function services(P, track) {
+    const taxiOpen = (NZ.me && NZ.me.counts && NZ.me.counts.taxi_open) || 0;
     return html`<div class="svcs${track ? '' : ' n3'}">
       <button type="button" class="svc g" data-act="start" data-flow="send" data-vid="h1"><span class="ilbox">${il('send', 56)}</span><span class="st"><b>Envoyer un colis</b><em>dès ${fcfa(P.small)}</em></span></button>
       <button type="button" class="svc t" data-act="start" data-flow="pickup" data-vid="h2"><span class="ilbox">${il('pickup', 56)}</span><span class="st"><b>Récupérer un colis</b><em>dès ${fcfa(P.small)}</em></span></button>
       <button type="button" class="svc b" data-act="start" data-flow="pharma" data-vid="h3"><span class="ilbox">${il('pharmacy', 56)}</span><span class="st"><b>Pharmacie</b><em>dès ${fcfa(P.pharmacy)}</em></span></button>
-      ${track ? html`<a class="svc y" href="#/orders"><span class="ilbox">${il('st-moving', 56)}</span><span class="st"><b>Suivre mon colis</b><em>en direct</em></span></a>` : ''}
+      ${track ? html`<a class="svc y" href="#/taxi" data-vid="h4"><span class="ilbox">${il('taxi', 56)}</span><span class="st"><b>Réserver un taxi</b><em>${taxiOpen ? taxiOpen + ' en cours' : 'à la descente'}</em></span></a>` : ''}
     </div>`;
   }
   function homeView(hello) {
@@ -235,7 +236,7 @@
     ctx.main(homeView(true));
     const P = NZ.prices();
     /* seuls changements possibles sur cet écran : la mise en maintenance et les prix */
-    const sigOf = () => String(!!NZ.company().maintenance) + JSON.stringify(NZ.prices());
+    const sigOf = () => String(!!NZ.company().maintenance) + JSON.stringify(NZ.prices()) + ((NZ.me && NZ.me.counts && NZ.me.counts.taxi_open) || 0);
     let sig = sigOf();
     const load = async () => {
       await NZ.loadConfig();

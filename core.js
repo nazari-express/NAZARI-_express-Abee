@@ -38,9 +38,9 @@
 
   /* ---------- API ---------- */
   const ENDPOINT = window.NZ_ENDPOINT || 'https://auzbestspfwjtityfucm.supabase.co/rest/v1/rpc/nz_api';
-  /* discussion, retrait avec carte d'identité, alertes du téléphone, suivi du livreur, repères de la carte : deuxième point d'entrée de la base */
+  /* discussion, retrait avec carte d'identité, alertes du téléphone, suivi du livreur, repères de la carte, taxis : deuxième point d'entrée de la base */
   const ENDPOINT_PLUS = ENDPOINT.replace(/nz_api$/, 'nz_plus');
-  const PLUS_RE = /^(chat|pickup|id|push|track|place)\./;
+  const PLUS_RE = /^(chat|pickup|id|push|track|place|taxi)\./;
   const API_KEY = 'sb_publishable_e76S6aXK2Jx_nULSX9Ssxg_7qyB9TxM';
   class ApiError extends Error {
     constructor(code, message, extra) { super(message); this.code = code; Object.assign(this, extra || {}); }
@@ -180,6 +180,7 @@
     if (id === 'chat') return NZ.chatUnread || 0;
     if (id === 'orders') return (m.counts && m.counts.new) || 0;
     if (id === 'courses') return (m.counts && m.counts.available) || 0;
+    if (id === 'more') return (m.counts && m.counts.taxi_todo) || 0;
     return 0;
   }
   function paintBadges() {

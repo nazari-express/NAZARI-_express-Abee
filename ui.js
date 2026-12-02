@@ -86,6 +86,9 @@
     mute: '<path d="M4 9.5v5h3.5l5 4v-13l-5 4z"/><path d="m16.5 9.5 5 5M21.5 9.5l-5 5"/>',
     camera: '<path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/>',
     image: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 3.5 3L15 13.5l5 4.5"/>',
+    car: '<path d="M4.5 17v-4.5l1.9-5.2a1.5 1.5 0 0 1 1.4-1h8.4a1.5 1.5 0 0 1 1.4 1l1.9 5.2V17z"/><path d="M4.5 12.5h15M6.5 17v2.5M17.5 17v2.5"/><path d="M7.8 14.9h.01M16.2 14.9h.01" stroke-width="2.6"/>',
+    ticket: '<path d="M4 6.5h16a1 1 0 0 1 1 1V10a2 2 0 0 0 0 4v2.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V14a2 2 0 0 0 0-4V7.5a1 1 0 0 1 1-1z"/><path d="M15 8.5v1.2M15 11.4v1.2M15 14.3v1.2"/>',
+    qr: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2.5v2.5H14zM18 14h2M14 19h2.5M18.5 17.5V20"/>',
     book: '<path d="M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><circle cx="12" cy="10" r="2.2"/><path d="M8.5 15.5c.7-1.4 1.9-2 3.5-2s2.8.6 3.5 2"/>',
   };
   /* dessin du sprite (tools/illus.py) : <svg class="il"><use href="#il-xxx"/></svg> */
